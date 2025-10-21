@@ -1,0 +1,92 @@
+plugins {
+    id 'java'
+    id 'maven-publish'
+}
+
+group = 'com.selectrix.plugins'
+version = '1.0'
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+
+dependencies {
+    // Plugin API from Maven Local (published by FileSelector project)
+    compileOnly 'com.selectrix:plugin-api:1.0'
+
+    // Apache PDFBox for PDF manipulation
+    implementation 'org.apache.pdfbox:pdfbox:2.0.30'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+// Task to build the plugin JAR with all dependencies
+jar {
+    archiveBaseName = 'pdf-concatenate-plugin'
+    archiveVersion = version
+
+    // Handle duplicate files (use first occurrence)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    // Include the compiled classes and resources
+    from(sourceSets.main.output)
+
+    // Include dependencies in the JAR
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+
+    // Exclude signature files from dependencies
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+
+    manifest {
+        attributes(
+            'Implementation-Title': 'PDF Concatenate Plugin',
+            'Implementation-Version': version,
+            'Built-By': System.getProperty('user.name'),
+            'Built-Date': new Date(),
+            'Built-JDK': System.getProperty('java.version')
+        )
+    }
+}
+
+// Configure Maven Publishing
+publishing {
+    publications {
+        plugin(MavenPublication) {
+            groupId = 'com.selectrix.plugins'
+            artifactId = 'pdf-concatenate-plugin'
+            version = project.version
+
+            // Publish the plugin JAR
+            from components.java
+
+            pom {
+                name = 'PDF Concatenate Plugin'
+                description = 'File Selector plugin for concatenating PDF files'
+
+                developers {
+                    developer {
+                        id = 'pdf-concatenate-plugin'
+                        name = 'PDF Concatenate Plugin Team'
+                    }
+                }
+            }
+        }
+    }
+
+    repositories {
+        mavenLocal()
+    }
+}
+
+// Task to copy the built plugin to FileSelector's plugins directory (for local development)
+task deployPlugin(type: Copy) {
+    dependsOn jar
+    from jar.archiveFile
+    into '../FileSelector/plugins'
+}
